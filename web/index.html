@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CodeInsight — Java Source Code Complexity Analyzer</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a2f;
+      --panel-2: #17223d;
+      --border: #253459;
+      --text: #e6edf7;
+      --muted: #93a4c4;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --low: #22c55e;
+      --mod: #f59e0b;
+      --high: #f97316;
+      --crit: #ef4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top right, #162344 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 16, 32, 0.85);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #06101f;
+      font-family: var(--mono);
+      font-size: 16px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: 0.3px;
+    }
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      color: #86efac;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--low);
+      box-shadow: 0 0 8px var(--low);
+    }
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+      display: grid;
+      gap: 20px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+    .controls-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .tabs {
+      display: inline-flex;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .tab-btn.active {
+      background: var(--panel-2);
+      color: var(--text);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+    }
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #071121;
+      border: none;
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .editor-grid {
+      display: grid;
+      gap: 10px;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    input[type="text"] {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 9px;
+      font-family: var(--mono);
+      font-size: 13px;
+      flex: 1;
+      min-width: 220px;
+    }
+    textarea {
+      width: 100%;
+      min-height: 210px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: #dbeafe;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.5;
+      padding: 12px;
+      resize: vertical;
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+    .kpi-value {
+      font-size: 26px;
+      font-weight: 800;
+      margin-top: 6px;
+      font-family: var(--mono);
+    }
+    .kpi-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .split {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 980px) {
+      .split { grid-template-columns: 1fr; }
+    }
+    h2 {
+      margin: 0 0 12px;
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    tr.clickable { cursor: pointer; }
+    tr.clickable:hover { background: rgba(56, 189, 248, 0.08); }
+    tr.selected { background: rgba(56, 189, 248, 0.14); }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--mono);
+    }
+    .LOW { background: rgba(34, 197, 94, 0.16); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.4); }
+    .MODERATE { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .HIGH { background: rgba(249, 115, 22, 0.18); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.45); }
+    .CRITICAL { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 180px 1fr 48px;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 9px;
+      font-size: 12px;
+    }
+    .bar-label {
+      font-family: var(--mono);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bar-track {
+      height: 10px;
+      background: var(--bg);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+    .halstead-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .h-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+    }
+    .h-item .k { font-size: 11px; color: var(--muted); }
+    .h-item .v { font-size: 16px; font-weight: 700; font-family: var(--mono); margin-top: 3px; }
+    .table-wrap { max-height: 360px; overflow: auto; }
+    .error-banner {
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+      padding: 10px 14px;
+      border-radius: 9px;
+      font-size: 13px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">CI</div>
+      <div>
+        <h1>CodeInsight: Java Source Code Complexity Analyzer</h1>
+        <p>Live McCabe Cyclomatic, Cognitive, Halstead &amp; Maintainability Index Engine</p>
+      </div>
+    </div>
+    <div class="status-pill">
+      <span class="dot"></span>
+      <span id="engineStatus">Java 21 Engine Connected</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <div class="controls-top">
+        <div class="tabs">
+          <button class="tab-btn active" id="tabCode" onclick="switchMode('code')">Live Java Editor</button>
+          <button class="tab-btn" id="tabPath" onclick="switchMode('path')">Project / Directory Path</button>
+        </div>
+        <div class="presets" id="presetButtons">
+          <button class="btn" onclick="loadSampleSnippet('complex')">Load Complex Sample</button>
+          <button class="btn" onclick="loadSampleSnippet('clean')">Load Clean Sample</button>
+        </div>
+      </div>
+
+      <div id="errorBanner" class="error-banner"></div>
+
+      <div id="codePanel" class="editor-grid">
+        <div class="row">
+          <input type="text" id="fileNameInput" value="OrderProcessor.java" placeholder="ClassName.java" style="max-width: 260px;" />
+          <button class="btn btn-primary" onclick="analyzeCode()">Run Complexity Analysis</button>
+        </div>
+        <textarea id="codeInput" spellcheck="false"></textarea>
+      </div>
+
+      <div id="pathPanel" class="editor-grid" style="display: none;">
+        <div class="row">
+          <input type="text" id="pathInput" value="/home/antigravity/sample-projects/puzzle-verse/backend/src/main/java" placeholder="/path/to/java/project" />
+          <button class="btn btn-primary" onclick="analyzePath()">Analyze Java Project</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="kpis" id="kpiSection">
+      <div class="kpi"><div class="kpi-label">Files Analyzed</div><div class="kpi-value" id="kpiFiles">-</div><div class="kpi-sub" id="kpiTarget">Ready</div></div>
+      <div class="kpi"><div class="kpi-label">Source Lines (SLOC)</div><div class="kpi-value" id="kpiSloc">-</div><div class="kpi-sub" id="kpiTotalLines">Total lines: -</div></div>
+      <div class="kpi"><div class="kpi-label">Methods Detected</div><div class="kpi-value" id="kpiMethods">-</div><div class="kpi-sub" id="kpiAvgCc">Avg CC: -</div></div>
+      <div class="kpi"><div class="kpi-label">Peak Cyclomatic</div><div class="kpi-value" id="kpiMaxCc">-</div><div class="kpi-sub">McCabe V(G)</div></div>
+      <div class="kpi"><div class="kpi-label">Cognitive Complexity</div><div class="kpi-value" id="kpiCog">-</div><div class="kpi-sub" id="kpiNest">Max Nesting: -</div></div>
+      <div class="kpi"><div class="kpi-label">Maintainability Index</div><div class="kpi-value" id="kpiMi">-</div><div class="kpi-sub">Scale: 0 – 100</div></div>
+    </section>
+
+    <section class="split">
+      <div class="card">
+        <h2>
+          <span>Analyzed Files</span>
+          <span style="font-size:12px; color:var(--muted); font-weight:500;">Click any row to inspect methods &amp; Halstead</span>
+        </h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>File</th>
+                <th>SLOC</th>
+                <th>Methods</th>
+                <th>Max CC</th>
+                <th>Cog</th>
+                <th>MI</th>
+                <th>Risk</th>
+              </tr>
+            </thead>
+            <tbody id="filesTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span>Top Complexity Hotspots (Methods)</span></h2>
+        <div id="hotspotBars"></div>
+      </div>
+    </section>
+
+    <section class="split">
+      <div class="card">
+        <h2>
+          <span>Method-Level Metrics</span>
+          <span id="selectedFileLabel" style="font-size:12px; color:var(--accent); font-family:var(--mono);"></span>
+        </h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Method</th>
+                <th>Lines</th>
+                <th>SLOC</th>
+                <th>Params</th>
+                <th>CC</th>
+                <th>Cog</th>
+                <th>Nest</th>
+                <th>Risk</th>
+              </tr>
+            </thead>
+            <tbody id="methodsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span>Halstead Software Science Metrics</span></h2>
+        <div class="halstead-grid" id="halsteadGrid"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SAMPLES = {
+      complex: `package com.codeinsight.demo;
+
+import java.util.List;
+
+public class OrderProcessor {
+
+    public double calculateDiscountedTotal(List<Double> prices, String tier, boolean isHoliday, int loyaltyYears) {
+        double total = 0.0;
+        if (prices == null || prices.isEmpty()) {
+            return 0.0;
+        }
+        for (int i = 0; i < prices.size(); i++) {
+            double p = prices.get(i);
+            if (p > 0) {
+                if ("GOLD".equals(tier) && loyaltyYears > 3) {
+                    total += p * (isHoliday ? 0.75 : 0.85);
+                } else if ("SILVER".equals(tier) || loyaltyYears > 1) {
+                    total += p * 0.90;
+                } else {
+                    total += p;
+                }
+            }
+        }
+        try {
+            if (total > 500 && isHoliday) {
+                total -= 25.0;
+            }
+        } catch (Exception e) {
+            return total;
+        }
+        return total;
+    }
+
+    public String classifyRisk(int score) {
+        switch (score / 10) {
+            case 10:
+            case 9: return "LOW";
+            case 8:
+            case 7: return "MODERATE";
+            case 6: return "HIGH";
+            default: return "CRITICAL";
+        }
+    }
+}`,
+      clean: `package com.codeinsight.demo;
+
+public class MathHelper {
+
+    public int add(int a, int b) {
+        return a + b;
+    }
+
+    public int clamp(int value, int min, int max) {
+        if (value < min) return min;
+        if (value > max) return max;
+        return value;
+    }
+
+    public boolean isEven(int n) {
+        return n % 2 == 0;
+    }
+}`
+    };
+
+    let currentData = null;
+
+    function switchMode(mode) {
+      document.getElementById('tabCode').classList.toggle('active', mode === 'code');
+      document.getElementById('tabPath').classList.toggle('active', mode === 'path');
+      document.getElementById('codePanel').style.display = mode === 'code' ? 'grid' : 'none';
+      document.getElementById('pathPanel').style.display = mode === 'path' ? 'grid' : 'none';
+    }
+
+    function loadSampleSnippet(key) {
+      switchMode('code');
+      document.getElementById('fileNameInput').value = key === 'complex' ? 'OrderProcessor.java' : 'MathHelper.java';
+      document.getElementById('codeInput').value = SAMPLES[key];
+      analyzeCode();
+    }
+
+    function showError(msg) {
+      const el = document.getElementById('errorBanner');
+      if (!msg) {
+        el.style.display = 'none';
+        el.textContent = '';
+      } else {
+        el.style.display = 'block';
+        el.textContent = msg;
+      }
+    }
+
+    async function loadPresets() {
+      try {
+        const res = await fetch('/api/presets');
+        const data = await res.json();
+        const container = document.getElementById('presetButtons');
+        (data.presets || []).forEach(p => {
+          const btn = document.createElement('button');
+          btn.className = 'btn';
+          btn.textContent = 'Analyze: ' + p.label;
+          btn.onclick = () => {
+            switchMode('path');
+            document.getElementById('pathInput').value = p.path;
+            analyzePath();
+          };
+          container.appendChild(btn);
+        });
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function analyzeCode() {
+      showError(null);
+      const code = document.getElementById('codeInput').value;
+      const fileName = document.getElementById('fileNameInput').value || 'Sample.java';
+      const res = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'code', fileName, code })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showError(data.error || 'Analysis failed');
+        return;
+      }
+      renderReport(data);
+    }
+
+    async function analyzePath() {
+      showError(null);
+      const path = document.getElementById('pathInput').value;
+      const res = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'path', path })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showError(data.error || 'Analysis failed');
+        return;
+      }
+      renderReport(data);
+    }
+
+    function renderReport(data) {
+      currentData = data;
+      const s = data.summary;
+      document.getElementById('kpiFiles').textContent = s.fileCount;
+      document.getElementById('kpiTarget').textContent = data.target.split('/').slice(-2).join('/');
+      document.getElementById('kpiSloc').textContent = s.totalSloc;
+      document.getElementById('kpiTotalLines').textContent = 'Total lines: ' + s.totalLines;
+      document.getElementById('kpiMethods').textContent = s.totalMethods;
+      document.getElementById('kpiAvgCc').textContent = 'Avg CC: ' + s.avgCyclomatic;
+      document.getElementById('kpiMaxCc').textContent = s.maxCyclomatic;
+      document.getElementById('kpiCog').textContent = s.totalCognitive;
+      document.getElementById('kpiNest').textContent = 'Max Nesting: ' + s.maxNestingDepth;
+
+      const miEl = document.getElementById('kpiMi');
+      miEl.textContent = s.avgMaintainabilityIndex;
+      miEl.style.color = s.avgMaintainabilityIndex >= 75 ? 'var(--low)' : s.avgMaintainabilityIndex >= 55 ? 'var(--mod)' : 'var(--crit)';
+
+      // Sort files by maxCyclomatic desc
+      const files = [...data.files].sort((a, b) => b.maxCyclomatic - a.maxCyclomatic);
+      const tbody = document.getElementById('filesTableBody');
+      tbody.innerHTML = '';
+      files.forEach((f, idx) => {
+        const tr = document.createElement('tr');
+        tr.className = 'clickable' + (idx === 0 ? ' selected' : '');
+        tr.innerHTML = `
+          <td style="font-family:var(--mono); font-weight:600;">${escapeHtml(f.fileName)}</td>
+          <td>${f.sloc}</td>
+          <td>${f.methodCount}</td>
+          <td>${f.maxCyclomatic}</td>
+          <td>${f.totalCognitive}</td>
+          <td>${f.maintainabilityIndex}</td>
+          <td><span class="badge ${f.riskRating}">${f.riskRating}</span></td>
+        `;
+        tr.onclick = () => {
+          document.querySelectorAll('#filesTableBody tr').forEach(r => r.classList.remove('selected'));
+          tr.classList.add('selected');
+          renderFileDetails(f);
+        };
+        tbody.appendChild(tr);
+      });
+
+      // Top hotspots across all files
+      const allMethods = [];
+      files.forEach(f => f.methods.forEach(m => allMethods.push({ file: f.fileName, ...m })));
+      allMethods.sort((a, b) => b.cyclomaticComplexity - a.cyclomaticComplexity);
+      const top = allMethods.slice(0, 8);
+      const maxVal = top.length ? Math.max(5, top[0].cyclomaticComplexity) : 10;
+
+      const barsEl = document.getElementById('hotspotBars');
+      barsEl.innerHTML = top.length ? '' : '<p style="color:var(--muted); font-size:13px;">No methods detected.</p>';
+      top.forEach(m => {
+        const pct = Math.min(100, Math.round((m.cyclomaticComplexity / maxVal) * 100));
+        const color = m.riskLevel === 'LOW' ? 'var(--low)' : m.riskLevel === 'MODERATE' ? 'var(--mod)' : m.riskLevel === 'HIGH' ? 'var(--high)' : 'var(--crit)';
+        const row = document.createElement('div');
+        row.className = 'bar-row';
+        row.innerHTML = `
+          <div class="bar-label" title="${escapeHtml(m.file + ' :: ' + m.name)}">${escapeHtml(m.name)}()</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct}%; background:${color};"></div></div>
+          <div style="font-family:var(--mono); text-align:right;">CC ${m.cyclomaticComplexity}</div>
+        `;
+        barsEl.appendChild(row);
+      });
+
+      if (files.length > 0) {
+        renderFileDetails(files[0]);
+      }
+    }
+
+    function renderFileDetails(f) {
+      document.getElementById('selectedFileLabel').textContent = f.fileName;
+      const mBody = document.getElementById('methodsTableBody');
+      mBody.innerHTML = '';
+      if (f.methods.length === 0) {
+        mBody.innerHTML = '<tr><td colspan="8" style="color:var(--muted);">No methods in this file.</td></tr>';
+      } else {
+        const sorted = [...f.methods].sort((a, b) => b.cyclomaticComplexity - a.cyclomaticComplexity);
+        sorted.forEach(m => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td style="font-family:var(--mono);">${escapeHtml(m.name)}()</td>
+            <td>${m.startLine}–${m.endLine}</td>
+            <td>${m.sloc}</td>
+            <td>${m.parameterCount}</td>
+            <td style="font-weight:700;">${m.cyclomaticComplexity}</td>
+            <td>${m.cognitiveComplexity}</td>
+            <td>${m.maxNestingDepth}</td>
+            <td><span class="badge ${m.riskLevel}">${m.riskLevel}</span></td>
+          `;
+          mBody.appendChild(tr);
+        });
+      }
+
+      const h = f.halstead;
+      const items = [
+        ['Vocabulary (n)', h.vocabulary],
+        ['Program Length (N)', h.length],
+        ['Volume (V)', h.volume],
+        ['Difficulty (D)', h.difficulty],
+        ['Effort (E)', h.effort],
+        ['Estimated Bugs (B)', h.estimatedBugs],
+        ['Operators (n1 / N1)', `${h.distinctOperators} / ${h.totalOperators}`],
+        ['Operands (n2 / N2)', `${h.distinctOperands} / ${h.totalOperands}`]
+      ];
+      document.getElementById('halsteadGrid').innerHTML = items.map(([k, v]) => `
+        <div class="h-item"><div class="k">${k}</div><div class="v">${v}</div></div>
+      `).join('');
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    // Initialize
+    loadPresets();
+    loadSampleSnippet('complex');
+  </script>
+</body>
+</html>
